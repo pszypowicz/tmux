@@ -1086,7 +1086,9 @@ window_panes_key(struct window_mode_entry *wme, struct client *c,
 
 	target = window_panes_get_target(wme, key, m);
 	if (target == NULL) {
-		if (!data->ignore_keys && !KEYC_IS_MOUSE(key))
+		/* A stray gesture must not close the mode. */
+		if (!data->ignore_keys && !KEYC_IS_MOUSE(key) &&
+		    !KEYC_IS_GESTURE(key))
 			window_pane_reset_mode(wp);
 		return;
 	}
