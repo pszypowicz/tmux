@@ -188,7 +188,25 @@ static const struct {
 	KEYC_MOUSE_STRING(TRIPLECLICK8, TripleClick8),
 	KEYC_MOUSE_STRING(TRIPLECLICK9, TripleClick9),
 	KEYC_MOUSE_STRING(TRIPLECLICK10, TripleClick10),
-	KEYC_MOUSE_STRING(TRIPLECLICK11, TripleClick11)
+	KEYC_MOUSE_STRING(TRIPLECLICK11, TripleClick11),
+
+	/* Gesture keys (see PROTOCOL-GESTURES.md). */
+	{ "Swipe2Left",		KEYC_SWIPE2LEFT },
+	{ "Swipe2Right",	KEYC_SWIPE2RIGHT },
+	{ "Swipe2Up",		KEYC_SWIPE2UP },
+	{ "Swipe2Down",		KEYC_SWIPE2DOWN },
+	{ "Swipe3Left",		KEYC_SWIPE3LEFT },
+	{ "Swipe3Right",	KEYC_SWIPE3RIGHT },
+	{ "Swipe3Up",		KEYC_SWIPE3UP },
+	{ "Swipe3Down",		KEYC_SWIPE3DOWN },
+	{ "Swipe4Left",		KEYC_SWIPE4LEFT },
+	{ "Swipe4Right",	KEYC_SWIPE4RIGHT },
+	{ "Swipe4Up",		KEYC_SWIPE4UP },
+	{ "Swipe4Down",		KEYC_SWIPE4DOWN },
+	{ "PinchIn",		KEYC_PINCHIN },
+	{ "PinchOut",		KEYC_PINCHOUT },
+	{ "SmartMagnify",	KEYC_SMARTMAGNIFY },
+	{ "ForceClick",		KEYC_FORCECLICK }
 };
 
 /* Find key string in table. */

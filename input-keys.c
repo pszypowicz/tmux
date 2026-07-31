@@ -672,8 +672,15 @@ input_key(struct screen *s, struct bufferevent *bev, key_code key)
 		return (0);
 	}
 
-	/* Ignore internal function key codes. */
-	if (KEYC_IS_USER(key) || KEYC_IS_SPECIAL(key) || KEYC_IS_MOUSE(key)) {
+	/*
+	 * Ignore internal function key codes. Gesture keys must be caught
+	 * here too: without this they would fall through to the extended
+	 * key encoder and write garbage into the pane. Panes that opted
+	 * into gesture reporting are handled before this in
+	 * input_key_pane, like mouse keys.
+	 */
+	if (KEYC_IS_USER(key) || KEYC_IS_SPECIAL(key) || KEYC_IS_MOUSE(key) ||
+	    KEYC_IS_GESTURE(key)) {
 		log_debug("%s: ignoring key 0x%llx", __func__, key);
 		return (0);
 	}
