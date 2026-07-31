@@ -939,6 +939,17 @@ const struct options_table_entry options_table[] = {
 		  "the prompt area width."
 	},
 
+	{ .name = "gestures",
+	  .type = OPTIONS_TABLE_FLAG,
+	  .scope = OPTIONS_TABLE_SESSION,
+	  .default_num = 1,
+	  .text = "Whether trackpad gestures are recognised and gesture key "
+		  "bindings are executed. "
+		  "Requires a terminal with the 'gestures' feature. "
+		  "When 'off', gestures are forwarded to applications inside "
+		  "panes that enabled gesture reporting."
+	},
+
 	{ .name = "mouse",
 	  .type = OPTIONS_TABLE_FLAG,
 	  .scope = OPTIONS_TABLE_SESSION,
