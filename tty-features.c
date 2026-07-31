@@ -665,7 +665,14 @@ tty_default_features(struct client *c, const char *name, u_int version)
 			      "osc7,"
 			      "sync,"
 			      "usstyle,"
-			      "progressbar"
+			      "progressbar,"
+			      /*
+			       * Gesture reporting: only the pszypowicz
+			       * ghostty fork implements this, but stock
+			       * ghostty ignores the unknown enable
+			       * sequence harmlessly.
+			       */
+			      "gestures"
 		},
 		{ .name = "Rio",
 		  .features = TTY_FEATURES_BASE_MODERN_XTERM ","
