@@ -178,6 +178,7 @@ enum key_code_type {
 	KEYC_TYPE_SECONDCLICK,
 	KEYC_TYPE_DOUBLECLICK,
 	KEYC_TYPE_TRIPLECLICK,
+	KEYC_TYPE_GESTURE, /* outside the KEYC_IS_MOUSE range */
 	KEYC_TYPE_NOTYPE /* end */
 };
 
@@ -223,6 +224,15 @@ enum key_code_mouse_location {
 	(((key) & KEYC_MASK_KEY) == KEYC_MOUSE || \
 	 (((key) & KEYC_MASK_TYPE) >= KEYC_SHIFT_TYPE(KEYC_TYPE_MOUSEMOVE) && \
 	  ((key) & KEYC_MASK_TYPE) <= KEYC_SHIFT_TYPE(KEYC_TYPE_TRIPLECLICK)))
+
+/*
+ * Is this a gesture key? Deliberately not part of KEYC_IS_MOUSE: gesture
+ * keys are not gated on the mouse option and are never dropped as motion,
+ * but they do carry a mouse_event with the pointer position for targeting.
+ * See PROTOCOL-GESTURES.md.
+ */
+#define KEYC_IS_GESTURE(key) \
+	(((key) & KEYC_MASK_TYPE) == KEYC_SHIFT_TYPE(KEYC_TYPE_GESTURE))
 
 /* Is this a paste key? */
 #define KEYC_IS_PASTE(key) \
@@ -426,6 +436,27 @@ enum {
 	KEYC_MOUSE_KEYS(SECONDCLICK),
 	KEYC_MOUSE_KEYS(DOUBLECLICK),
 	KEYC_MOUSE_KEYS(TRIPLECLICK),
+
+	/*
+	 * Gesture keys (see PROTOCOL-GESTURES.md). Explicitly typed so the
+	 * values are independent of their position in this enum.
+	 */
+	KEYC_SWIPE2LEFT = KEYC_SHIFT_TYPE(KEYC_TYPE_GESTURE),
+	KEYC_SWIPE2RIGHT,
+	KEYC_SWIPE2UP,
+	KEYC_SWIPE2DOWN,
+	KEYC_SWIPE3LEFT,
+	KEYC_SWIPE3RIGHT,
+	KEYC_SWIPE3UP,
+	KEYC_SWIPE3DOWN,
+	KEYC_SWIPE4LEFT,
+	KEYC_SWIPE4RIGHT,
+	KEYC_SWIPE4UP,
+	KEYC_SWIPE4DOWN,
+	KEYC_PINCHIN,
+	KEYC_PINCHOUT,
+	KEYC_SMARTMAGNIFY,
+	KEYC_FORCECLICK,
 };
 
 /* Termcap codes. */
@@ -1719,6 +1750,21 @@ enum key_event_delivery {
 	KEY_EVENT_CONSUMED
 };
 
+/* Gesture event (see PROTOCOL-GESTURES.md). */
+struct gesture_event {
+	int	valid;
+
+	u_int	type;
+	u_int	fingers;
+	u_int	phase;
+
+	int	has_pos;
+	u_int	x;
+	u_int	y;
+
+	int	mag;
+};
+
 /* Key event. */
 struct key_event {
 	struct client		*client;
@@ -1726,6 +1772,7 @@ struct key_event {
 	key_code		 key;
 	struct mouse_event	 m;
 	enum key_event_delivery	 delivered;
+	struct gesture_event	 g;
 
 	char			*buf;
 	size_t			 len;

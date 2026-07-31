@@ -51,6 +51,8 @@ static int	tty_keys_extended_key(struct tty *, const char *, size_t,
 		    size_t *, key_code *);
 static int	tty_keys_mouse(struct tty *, const char *, size_t, size_t *,
 		    struct mouse_event *);
+static int	tty_keys_gesture(struct tty *, const char *, size_t, size_t *,
+		    key_code *, struct gesture_event *);
 static int	tty_keys_clipboard(struct tty *, const char *, size_t,
 		    size_t *);
 static int	tty_keys_device_attributes(struct tty *, const char *, size_t,
@@ -752,6 +754,7 @@ tty_keys_next(struct tty *tty)
 	int			 delay, expired = 0, n, bg = tty->bg;
 	key_code		 key, onlykey;
 	struct mouse_event	 m = { 0 };
+	struct gesture_event	 g = { 0 };
 	struct key_event	*event;
 
 	/* Get key buffer. */
@@ -850,6 +853,19 @@ tty_keys_next(struct tty *tty)
 		goto complete_key;
 	case -1:	/* no, or not valid */
 		break;
+	case 1:		/* partial */
+		goto partial_key;
+	}
+
+	/* Is this a gesture? */
+	switch (tty_keys_gesture(tty, buf, len, &size, &key, &g)) {
+	case 0:		/* yes */
+		goto complete_key;
+	case -1:	/* no, or not valid */
+		break;
+	case -2:	/* yes, but we don't care. */
+		key = KEYC_UNKNOWN;
+		goto discard_key;
 	case 1:		/* partial */
 		goto partial_key;
 	}
@@ -1043,6 +1059,7 @@ complete_key:
 		event = xcalloc(1, sizeof *event);
 		event->key = key;
 		memcpy(&event->m, &m, sizeof event->m);
+		memcpy(&event->g, &g, sizeof event->g);
 
 		event->buf = xmalloc(size);
 		event->len = size;
@@ -1198,6 +1215,145 @@ tty_keys_extended_key(struct tty *tty, const char *buf, size_t len,
 	}
 
 	*key = nkey;
+	return (0);
+}
+
+/* Longest gesture sequence: line noise must not stall key input. */
+#define TTY_GESTURE_MAXLEN 40
+
+/* Map a parsed gesture event to its key code, or KEYC_UNKNOWN. */
+static key_code
+tty_keys_gesture_key(const struct gesture_event *g)
+{
+	static const key_code	swipe_keys[3][4] = {
+		{ KEYC_SWIPE2LEFT, KEYC_SWIPE2RIGHT,
+		  KEYC_SWIPE2UP, KEYC_SWIPE2DOWN },
+		{ KEYC_SWIPE3LEFT, KEYC_SWIPE3RIGHT,
+		  KEYC_SWIPE3UP, KEYC_SWIPE3DOWN },
+		{ KEYC_SWIPE4LEFT, KEYC_SWIPE4RIGHT,
+		  KEYC_SWIPE4UP, KEYC_SWIPE4DOWN },
+	};
+
+	switch (g->type) {
+	case 1: /* swipe left */
+	case 2: /* swipe right */
+	case 3: /* swipe up */
+	case 4: /* swipe down */
+		if (g->fingers < 2 || g->fingers > 4)
+			return (KEYC_UNKNOWN);
+		return (swipe_keys[g->fingers - 2][g->type - 1]);
+	case 5: /* pinch, direction from the magnitude sign */
+		return (g->mag < 0 ? KEYC_PINCHIN : KEYC_PINCHOUT);
+	case 6: /* smart-magnify */
+		return (KEYC_SMARTMAGNIFY);
+	case 8: /* force-click */
+		return (KEYC_FORCECLICK);
+	}
+	return (KEYC_UNKNOWN);
+}
+
+/*
+ * Handle gesture reporting input (\033[< ... G); see PROTOCOL-GESTURES.md.
+ * Returns 0 for success, -1 for failure, 1 for partial, -2 for a complete
+ * gesture sequence that should be discarded. Shares the \033[< prefix with
+ * SGR mouse input: a final byte of M or m means the sequence belongs to
+ * tty_keys_mouse, so -1 is returned for it. Returning -1 for any sequence
+ * that could still become a complete SGR mouse sequence would be harmless,
+ * but returning 1 (partial) for a *complete* mouse sequence would stall
+ * mouse input until escape-time - the final-byte checks below are ordered
+ * so that can never happen.
+ */
+static int
+tty_keys_gesture(struct tty *tty, const char *buf, size_t len, size_t *size,
+    key_code *key, struct gesture_event *g)
+{
+	struct client	*c = tty->client;
+	int		 params[6], value, negative, any;
+	u_int		 nparams = 0, i;
+	u_char		 ch;
+
+	*size = 0;
+
+	/* First three bytes are always \033[<. */
+	if (buf[0] != '\033')
+		return (-1);
+	if (len == 1)
+		return (1);
+	if (buf[1] != '[')
+		return (-1);
+	if (len == 2)
+		return (1);
+	if (buf[2] != '<')
+		return (-1);
+
+	/*
+	 * Read semicolon-separated decimal parameters (the magnitude may be
+	 * negative) up to a final byte: G ends a gesture, M or m means SGR
+	 * mouse input. Surplus parameters are counted but not stored so a
+	 * malformed gesture is drained, not leaked as keystrokes.
+	 */
+	*size = 3;
+	value = negative = any = 0;
+	for (;;) {
+		if (*size >= TTY_GESTURE_MAXLEN)
+			return (-1);
+		if (len <= *size)
+			return (1);
+		ch = (u_char)buf[(*size)++];
+		if (ch == 'M' || ch == 'm')
+			return (-1);
+		if (ch == 'G' || ch == ';') {
+			if (nparams < nitems(params)) {
+				params[nparams] = negative ? -value : value;
+				if (!any)
+					params[nparams] = 0;
+			}
+			nparams++;
+			value = negative = any = 0;
+			if (ch == 'G')
+				break;
+			continue;
+		}
+		if (ch == '-' && !any && !negative) {
+			negative = 1;
+			continue;
+		}
+		if (ch < '0' || ch > '9')
+			return (-1);
+		if (value < INT_MAX / 10 - 1)
+			value = 10 * value + (ch - '0');
+		any = 1;
+	}
+	log_debug("%s: gesture input: %.*s", c->name, (int)*size, buf);
+
+	/* A version 0 gesture has exactly six parameters and phase 0. */
+	if (nparams != 6)
+		return (-2);
+	for (i = 0; i < 5; i++) {
+		if (params[i] < 0)
+			return (-2);
+	}
+	if (params[2] != 0)
+		return (-2);
+
+	/* Fill gesture event. */
+	g->valid = 1;
+	g->type = params[0];
+	g->fingers = params[1];
+	g->phase = params[2];
+	if (params[3] > 0 && params[4] > 0) {
+		g->has_pos = 1;
+		g->x = params[3] - 1;
+		g->y = params[4] - 1;
+	} else {
+		g->has_pos = 0;
+		g->x = g->y = 0;
+	}
+	g->mag = params[5];
+
+	*key = tty_keys_gesture_key(g);
+	if (*key == KEYC_UNKNOWN)
+		return (-2);
 	return (0);
 }
 
