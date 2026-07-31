@@ -1464,6 +1464,7 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 
 	/* Treat everything as a regular key when pasting is detected. */
 	if (!KEYC_IS_MOUSE(key) &&
+	    !KEYC_IS_GESTURE(key) &&
 	    key != KEYC_FOCUS_IN &&
 	    key != KEYC_FOCUS_OUT &&
 	    (~key & KEYC_SENT) &&
