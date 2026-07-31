@@ -549,6 +549,15 @@ tty_update_features(struct tty *tty)
 		tty_puts(tty, tty_term_string(tty->term, TTYC_ENEKS));
 	if (options_get_number(global_options, "focus-events"))
 		tty_puts(tty, tty_term_string(tty->term, TTYC_ENFCS));
+	/*
+	 * The gestures capability usually arrives with the DA responses,
+	 * after tty_update_mode has already recorded the mode as set, so
+	 * the enable must be (re-)emitted here like extended keys.
+	 */
+	if (c->session != NULL &&
+	    options_get_number(c->session->options, "gestures") &&
+	    tty_term_has(tty->term, TTYC_ENGST))
+		tty_putcode(tty, TTYC_ENGST);
 	if (tty->term->flags & TERM_VT100LIKE)
 		tty_puts(tty, "\033[?7727h");
 
