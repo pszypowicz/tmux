@@ -386,6 +386,8 @@ tty_start_tty(struct tty *tty)
 	}
 	if (tty_term_has(tty->term, TTYC_ENBP))
 		tty_putcode(tty, TTYC_ENBP);
+	if (tty_term_has(tty->term, TTYC_DSGST))
+		tty_putcode(tty, TTYC_DSGST);
 
 	if (tty->term->flags & TERM_VT100LIKE) {
 		/* Subscribe to theme changes and request theme now. */
@@ -506,6 +508,8 @@ tty_stop_tty(struct tty *tty)
 	}
 	if (tty_term_has(tty->term, TTYC_DSBP))
 		tty_raw(tty, tty_term_string(tty->term, TTYC_DSBP));
+	if (tty_term_has(tty->term, TTYC_DSGST))
+		tty_raw(tty, tty_term_string(tty->term, TTYC_DSGST));
 
 	tty_raw(tty, tty_term_string(tty->term, TTYC_DSESC));
 	tty_raw(tty, tty_term_string(tty->term, TTYC_DSFCS));
@@ -920,6 +924,12 @@ tty_update_mode(struct tty *tty, int mode, struct screen *s)
 			tty_puts(tty, "\033[?1000h\033[?1002h");
 		else if (mode & MODE_MOUSE_STANDARD)
 			tty_puts(tty, "\033[?1000h");
+	}
+	if ((changed & MODE_GESTURES) && tty_term_has(term, TTYC_ENGST)) {
+		if (mode & MODE_GESTURES)
+			tty_putcode(tty, TTYC_ENGST);
+		else
+			tty_putcode(tty, TTYC_DSGST);
 	}
 	tty->mode = mode;
 }

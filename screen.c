@@ -843,6 +843,8 @@ screen_mode_to_string(int mode)
 		strlcat(tmp, "THEME_UPDATES,", sizeof tmp);
 	if (mode & MODE_SYNC)
 		strlcat(tmp, "SYNC,", sizeof tmp);
+	if (mode & MODE_GESTURES)
+		strlcat(tmp, "GESTURES,", sizeof tmp);
 	if (*tmp != '\0')
 		tmp[strlen(tmp) - 1] = '\0';
 	return (tmp);
