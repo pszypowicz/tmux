@@ -1657,14 +1657,24 @@ mode_tree_key(struct mode_tree_data *mtd, struct client *c, key_code *key,
 	case KEYC_UP:
 	case 'k':
 	case KEYC_WHEELUP_PANE:
+	case KEYC_SWIPE2UP:
 	case 'p'|KEYC_CTRL:
 		mode_tree_up(mtd, 1);
 		break;
 	case KEYC_DOWN:
 	case 'j':
 	case KEYC_WHEELDOWN_PANE:
+	case KEYC_SWIPE2DOWN:
 	case 'n'|KEYC_CTRL:
 		mode_tree_down(mtd, 1);
+		break;
+	case KEYC_SMARTMAGNIFY:
+		/*
+		 * Commit the current item, the same translation the
+		 * double-click handler above uses: the caller's switch
+		 * handles Enter.
+		 */
+		*key = '\r';
 		break;
 	case KEYC_UP|KEYC_SHIFT:
 	case 'K':
