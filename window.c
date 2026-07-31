@@ -2098,7 +2098,7 @@ window_pane_key(struct window_pane *wp, struct client *c, struct session *s,
 	if (input_key_pane(wp, key, m) != 0)
 		return (-1);
 
-	if (KEYC_IS_MOUSE(key))
+	if (KEYC_IS_MOUSE(key) || KEYC_IS_GESTURE(key))
 		return (0);
 	if (options_get_number(wp->options, "synchronize-panes"))
 		window_pane_copy_key(wp, key);
