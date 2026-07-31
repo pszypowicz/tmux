@@ -202,7 +202,8 @@ cmd_send_keys_exec(struct cmd *self, struct cmdq_item *item)
 			cmdq_error(item, "not in a mode");
 			return (CMD_RETURN_ERROR);
 		}
-		if (!m->valid)
+		/* A gesture is not a click and has no release to end a drag. */
+		if (!m->valid || KEYC_IS_GESTURE(event->key))
 			m = NULL;
 		wme->mode->command(wme, tc, s, wl, args, m);
 		return (CMD_RETURN_NORMAL);

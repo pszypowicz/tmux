@@ -1420,6 +1420,7 @@ server_client_handle_dead_key(struct window_pane *wp, key_code key)
 	if (wp == NULL ||
 	    (~wp->flags & PANE_EXITED) ||
 	    KEYC_IS_MOUSE(key) ||
+	    KEYC_IS_GESTURE(key) ||
 	    KEYC_IS_PASTE(key))
 		return (0);
 	remain_on_exit = options_get_number(wp->options, "remain-on-exit");
@@ -1428,6 +1429,75 @@ server_client_handle_dead_key(struct window_pane *wp, key_code key)
 	options_set_number(wp->options, "remain-on-exit", 0);
 	server_destroy_pane(wp, 0);
 	return (1);
+}
+
+/*
+ * Resolve a gesture event's target pane: fill the mouse_event
+ * coordinate and target members from the gesture position so
+ * mouse-style targeting (cmd_find_from_mouse, cmd_mouse_at, -t=)
+ * works for gesture keys. A gesture over a border resolves to the
+ * adjacent pane, as for mouse events. A gesture without a position,
+ * over the status line, outside any pane, or outside an open modal
+ * pane leaves the event invalid and without a target, so the caller
+ * uses the active pane.
+ */
+static void
+server_client_check_gesture(struct client *c, struct key_event *event)
+{
+	struct mouse_event	*m = &event->m;
+	struct gesture_event	*g = &event->g;
+	struct session		*s = c->session;
+	struct window		*w = s->curw->window;
+	struct window_pane	*wp;
+	u_int			 x, y, px, py, sx, sy;
+
+	m->valid = 0;
+	m->s = m->w = m->wp = -1;
+	if (!g->valid || !g->has_pos)
+		return;
+
+	x = g->x;
+	y = g->y;
+	m->x = m->lx = x;
+	m->y = m->ly = y;
+	m->b = m->lb = 0;
+	m->sgr_type = ' ';
+	m->sgr_b = 0;
+	m->ox = m->oy = 0;
+	m->statusat = status_at_line(c);
+	m->statuslines = status_line_size(c);
+
+	/* On the status line: leave invalid, the active pane is used. */
+	if (m->statusat == 0 && y < m->statuslines)
+		return;
+	if (m->statusat > 0 && y >= (u_int)m->statusat)
+		return;
+
+	px = x;
+	if (m->statusat == 0 && y >= m->statuslines)
+		py = y - m->statuslines;
+	else
+		py = y;
+
+	tty_window_offset(&c->tty, &m->ox, &m->oy, &sx, &sy);
+	if (px > sx || py > sy)
+		return;
+	px = px + m->ox;
+	py = py + m->oy;
+
+	if (w->modal != NULL && !window_pane_contains(w->modal, px, py))
+		return;
+
+	wp = window_get_active_at(w, px, py);
+	if (wp == NULL)
+		return;
+
+	m->s = s->id;
+	m->w = wp->window->id;
+	m->wp = wp->id;
+	m->key = event->key;
+	m->valid = 1;
+	log_debug("gesture %u,%u on pane %%%u", x, y, wp->id);
 }
 
 /*
@@ -1499,8 +1569,13 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 		event->key = key;
 	}
 
+	/* Resolve the target of a gesture key. */
+	if (KEYC_IS_GESTURE(key))
+		server_client_check_gesture(c, event);
+
 	/* Find affected pane. */
-	if (!KEYC_IS_MOUSE(key) || cmd_find_from_mouse(&fs, m, 0) != 0)
+	if ((!KEYC_IS_MOUSE(key) && !KEYC_IS_GESTURE(key)) ||
+	    cmd_find_from_mouse(&fs, m, 0) != 0)
 		cmd_find_from_client(&fs, c, 0);
 	wp = fs.wp;
 
@@ -1526,6 +1601,7 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	    (wp->flags & PANE_CAPTUREALLKEYS) &&
 	    (~wp->flags & PANE_EXITED) &&
 	    !KEYC_IS_MOUSE(key) &&
+	    !KEYC_IS_GESTURE(key) &&
 	    TAILQ_EMPTY(&wp->modes))
 		goto forward_key;
 
@@ -1827,7 +1903,8 @@ server_client_handle_key0(struct client *c, struct key_event *event,
 		if (wp != NULL &&
 		    (wp->flags & PANE_CAPTUREALLKEYS) &&
 		    TAILQ_EMPTY(&wp->modes) &&
-		    !KEYC_IS_MOUSE(event->key)) {
+		    !KEYC_IS_MOUSE(event->key) &&
+		    !KEYC_IS_GESTURE(event->key)) {
 			if (~wp->flags & PANE_EXITED) {
 				window_pane_key(wp, c, s, s->curw, event->key,
 				    &event->m);
