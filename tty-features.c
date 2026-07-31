@@ -201,6 +201,18 @@ static const struct tty_feature tty_feature_appesc = {
 	0
 };
 
+/* Terminal supports gesture reporting (PROTOCOL-GESTURES.md). */
+static const char *const tty_feature_gestures_capabilities[] = {
+	"Engst=\\E[?2035h",
+	"Dsgst=\\E[?2035l",
+	NULL
+};
+static const struct tty_feature tty_feature_gestures = {
+	"gestures",
+	tty_feature_gestures_capabilities,
+	0
+};
+
 /* Terminal supports cursor styles. */
 static const char *const tty_feature_cstyle_capabilities[] = {
 	"Ss=\\E[%p1%d q",
@@ -398,6 +410,7 @@ static const struct tty_feature *const tty_features[] = {
 	&tty_feature_cstyle,
 	&tty_feature_extkeys,
 	&tty_feature_focus,
+	&tty_feature_gestures,
 	&tty_feature_ignorefkeys,
 	&tty_feature_margins,
 	&tty_feature_mouse,

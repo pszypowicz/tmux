@@ -1582,6 +1582,10 @@ server_client_key_callback(struct cmdq_item *item, void *data)
 	if (KEYC_IS_MOUSE(key) && !options_get_number(s->options, "mouse"))
 		goto forward_key;
 
+	/* Forward gesture keys if disabled. */
+	if (KEYC_IS_GESTURE(key) && !options_get_number(s->options, "gestures"))
+		goto forward_key;
+
 	/* Forward if bracket pasting. */
 	if (server_client_is_bracket_paste (c, key))
 		goto paste_key;
@@ -2423,6 +2427,16 @@ server_client_reset_state(struct client *c)
 		else if (~mode & MODE_MOUSE_ALL)
 			mode |= MODE_MOUSE_BUTTON;
 	}
+
+	/*
+	 * The gestures option drives gesture reporting on the client
+	 * terminal. The active pane's own opt-in propagates through the
+	 * screen mode above, but that source vanishes whenever a window
+	 * mode or overlay swaps the screen, so bindings rely on the
+	 * option, not on pane opt-in.
+	 */
+	if (options_get_number(oo, "gestures"))
+		mode |= MODE_GESTURES;
 
 	/* Clear bracketed paste mode if at the prompt. */
 	if (c->overlay_draw == NULL && prompt)
