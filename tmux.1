@@ -5055,6 +5055,9 @@ Allows setting the cursor style.
 Supports extended keys.
 .It focus
 Supports focus reporting.
+.It gestures
+Supports gesture reporting; see
+.Sx GESTURE SUPPORT .
 .It hyperlinks
 Supports OSC 8 hyperlinks.
 .It ignorefkeys
@@ -5257,6 +5260,22 @@ indicators are displayed.
 If set to 0, messages and indicators are displayed until a key is pressed.
 .Ar time
 is in milliseconds.
+.It Xo Ic gestures
+.Op Ic on | off
+.Xc
+If on,
+.Nm
+enables gesture reporting on capable client terminals (those with the
+.Ql gestures
+terminal feature) and allows trackpad gestures to be bound as key
+bindings using the gesture key names described under
+.Sx KEY BINDINGS .
+If off, gestures are forwarded to applications inside panes that have
+themselves enabled gesture reporting.
+The wire protocol is described in the
+.Pa PROTOCOL-GESTURES.md
+file shipped with
+.Nm .
 .It Ic history\-limit Ar lines
 Set the maximum number of lines held in pane history.
 .It Ic initial\-repeat\-time Ar time
@@ -6699,6 +6718,48 @@ to copy text and to change window using the status line.
 These take effect if the
 .Ic mouse
 option is turned on.
+.Sh GESTURE SUPPORT
+If the
+.Ic gestures
+option is on and the client terminal supports gesture reporting (the
+.Ql gestures
+terminal feature, negotiated automatically or forced with
+.Ic terminal\-features ) ,
+trackpad gestures may be bound as keys.
+The following gesture keys are available:
+.Bl -column "SmartMagnify" "Swipe2Right" "Swipe2Down" -offset indent
+.It Li "Swipe2Left" Ta "Swipe2Right" Ta "Swipe2Up" Ta "Swipe2Down"
+.It Li "Swipe3Left" Ta "Swipe3Right" Ta "Swipe3Up" Ta "Swipe3Down"
+.It Li "Swipe4Left" Ta "Swipe4Right" Ta "Swipe4Up" Ta "Swipe4Down"
+.It Li "PinchIn" Ta "PinchOut" Ta "SmartMagnify" Ta "ForceClick"
+.El
+.Pp
+Gesture keys carry the pointer position, so the
+.Ql {mouse}
+or
+.Ql =
+target token resolves to the pane under the pointer; a gesture without
+a position resolves to the active pane.
+There are no location suffixes: gestures over the status line or a
+border also resolve to the active pane.
+.Pp
+A gesture key bound in the root table takes precedence over the
+handling built into modes such as the one entered by
+.Ic choose\-tree
+(where two-finger vertical swipes move the selection and
+.Ql SmartMagnify
+chooses the current item), exactly as root mouse bindings shadow mode
+mouse handling.
+Keys intended for mode navigation are therefore best left unbound in
+the root table.
+.Pp
+Applications inside panes may enable gesture reporting themselves, in
+which case gestures targeting that pane are forwarded to it when the
+.Ic gestures
+option is off.
+Gesture keys are not affected by the
+.Ic mouse
+option.
 .Sh FORMATS
 Certain commands accept the
 .Fl F
