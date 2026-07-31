@@ -1709,6 +1709,9 @@ input_csi_dispatch(struct input_ctx *ictx)
 		case 2026:	/* synchronized output */
 			n = (s->mode & MODE_SYNC) ? 1 : 2;
 			break;
+		case 2035:	/* gesture reporting */
+			n = (s->mode & MODE_GESTURES) ? 1 : 2;
+			break;
 		case 2031:	/* theme update notifications */
 			n = (s->mode & MODE_THEME_UPDATES) ? 1 : 2;
 			break;
@@ -1985,6 +1988,9 @@ input_csi_dispatch_rm_private(struct input_ctx *ictx)
 			if (ictx->wp != NULL)
 				ictx->wp->flags &= ~PANE_THEMECHANGED;
 			break;
+		case 2035:
+			screen_write_mode_clear(sctx, MODE_GESTURES);
+			break;
 		default:
 			log_debug("%s: unknown '%c'", __func__, ictx->ch);
 			break;
@@ -2089,6 +2095,9 @@ input_csi_dispatch_sm_private(struct input_ctx *ictx)
 			break;
 		case 2026:
 			screen_write_start_sync(ictx->wp);
+			break;
+		case 2035:
+			screen_write_mode_set(sctx, MODE_GESTURES);
 			break;
 		default:
 			log_debug("%s: unknown '%c'", __func__, ictx->ch);

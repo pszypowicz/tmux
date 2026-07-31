@@ -31,6 +31,8 @@
  */
 
 static void	 input_key_mouse(struct window_pane *, struct mouse_event *);
+static void	 input_key_gesture(struct window_pane *, key_code,
+		     struct mouse_event *);
 
 /* Entry in the key tree. */
 struct input_key_entry {
@@ -405,6 +407,16 @@ input_key_pane(struct window_pane *wp, key_code key, struct mouse_event *m)
 	if (KEYC_IS_MOUSE(key)) {
 		if (m != NULL && m->wp != -1 && (u_int)m->wp == wp->id)
 			input_key_mouse(wp, m);
+		return (0);
+	}
+	if (KEYC_IS_GESTURE(key)) {
+		/*
+		 * Forward to the pane if the event targets it (or carries
+		 * no position, in which case this pane was resolved as the
+		 * active one).
+		 */
+		if (m == NULL || m->wp == -1 || (u_int)m->wp == wp->id)
+			input_key_gesture(wp, key, m);
 		return (0);
 	}
 	return (input_key(wp->screen, wp->event, key));
@@ -797,6 +809,98 @@ input_key_get_mouse(struct screen *s, struct mouse_event *m, u_int x, u_int y,
 	*rbuf = buf;
 	*rlen = len;
 	return (1);
+}
+
+/*
+ * Re-encode a gesture key as a protocol sequence (PROTOCOL-GESTURES.md)
+ * and write it to a pane that enabled gesture reporting. The event is
+ * rebuilt from the key and the pane-relative position rather than
+ * replayed verbatim so the coordinates match the pane, not the client.
+ */
+static void
+input_key_gesture(struct window_pane *wp, key_code key, struct mouse_event *m)
+{
+	struct screen	*s = wp->screen;
+	char		 buf[40];
+	size_t		 len;
+	u_int		 type, fingers, x = 0, y = 0;
+	int		 mag = 0;
+
+	if ((s->mode & MODE_GESTURES) == 0)
+		return;
+	if (!window_pane_is_visible(wp))
+		return;
+
+	switch (key & KEYC_MASK_KEY) {
+	case KEYC_SWIPE2LEFT & KEYC_MASK_KEY:
+	case KEYC_SWIPE3LEFT & KEYC_MASK_KEY:
+	case KEYC_SWIPE4LEFT & KEYC_MASK_KEY:
+		type = 1;
+		break;
+	case KEYC_SWIPE2RIGHT & KEYC_MASK_KEY:
+	case KEYC_SWIPE3RIGHT & KEYC_MASK_KEY:
+	case KEYC_SWIPE4RIGHT & KEYC_MASK_KEY:
+		type = 2;
+		break;
+	case KEYC_SWIPE2UP & KEYC_MASK_KEY:
+	case KEYC_SWIPE3UP & KEYC_MASK_KEY:
+	case KEYC_SWIPE4UP & KEYC_MASK_KEY:
+		type = 3;
+		break;
+	case KEYC_SWIPE2DOWN & KEYC_MASK_KEY:
+	case KEYC_SWIPE3DOWN & KEYC_MASK_KEY:
+	case KEYC_SWIPE4DOWN & KEYC_MASK_KEY:
+		type = 4;
+		break;
+	case KEYC_PINCHIN & KEYC_MASK_KEY:
+		type = 5;
+		mag = -1;
+		break;
+	case KEYC_PINCHOUT & KEYC_MASK_KEY:
+		type = 5;
+		mag = 1;
+		break;
+	case KEYC_SMARTMAGNIFY & KEYC_MASK_KEY:
+		type = 6;
+		break;
+	case KEYC_FORCECLICK & KEYC_MASK_KEY:
+		type = 8;
+		break;
+	default:
+		return;
+	}
+
+	switch (key & KEYC_MASK_KEY) {
+	case KEYC_SWIPE3LEFT & KEYC_MASK_KEY:
+	case KEYC_SWIPE3RIGHT & KEYC_MASK_KEY:
+	case KEYC_SWIPE3UP & KEYC_MASK_KEY:
+	case KEYC_SWIPE3DOWN & KEYC_MASK_KEY:
+		fingers = 3;
+		break;
+	case KEYC_SWIPE4LEFT & KEYC_MASK_KEY:
+	case KEYC_SWIPE4RIGHT & KEYC_MASK_KEY:
+	case KEYC_SWIPE4UP & KEYC_MASK_KEY:
+	case KEYC_SWIPE4DOWN & KEYC_MASK_KEY:
+		fingers = 4;
+		break;
+	default:
+		fingers = 2;
+		break;
+	}
+
+	/* Pane-relative 1-based position; 0;0 when unknown. */
+	if (m != NULL && m->valid && m->wp != -1 &&
+	    (u_int)m->wp == wp->id &&
+	    cmd_mouse_at(wp, m, &x, &y, 0) == 0) {
+		x++;
+		y++;
+	} else
+		x = y = 0;
+
+	len = xsnprintf(buf, sizeof buf, "\033[<%u;%u;0;%u;%u;%dG",
+	    type, fingers, x, y, mag);
+	log_debug("writing gesture %.*s to %%%u", (int)len, buf, wp->id);
+	input_key_write(__func__, wp->event, buf, len);
 }
 
 /* Translate mouse and output. */
